@@ -1,0 +1,35 @@
+# Visual Studio / MSVC build artifacts
+.vs/
+Debug/
+Release/
+x64/
+Win32/
+ipch/
+[Dd]ebug/
+[Rr]elease/
+*.exe
+*.pdb
+*.obj
+*.tlog
+*.ilk
+*.idb
+*.exp
+*.lib
+*.lastbuildstate
+*.log
+*.recipe
+*.enc
+*.suo
+*.vsidx
+*.sqlite
+*.FileListAbsolute.txt
+Build.CppClean.log
+
+# but keep the project files Visual Studio needs
+!*.vcxproj
+!*.vcxproj.filters
+
+# OS / editor
+Thumbs.db
+desktop.ini
+.DS_Store
