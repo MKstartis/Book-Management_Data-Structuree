@@ -1,14 +1,14 @@
-#pragma once
+ï»¿#pragma once
 #define BOOK_NAME 50
 #define BOOK_AUTHOR 50
 #define BOOK_PUBLISHER 50
 
 typedef struct Book {
-    char BookName[BOOK_NAME]; //Ã¥ Á¦¸ñ
-    char BookAuthor[BOOK_AUTHOR]; // ÁöÀºÀÌ
-    char publisher[BOOK_PUBLISHER]; // ÃâÆÇ»ç
-    int BookRent; // ´ë¿©°¡´É ¿©ºÎ (1 or 0) 1:°¡´É 0:ºÒ°¡´É
-    int BookNum;
-    struct Book* left;
-    struct Book* right;
+    char BookName[BOOK_NAME]; // ì±… ì œëª© (íŠ¸ë¦¬ ì •ë ¬ ê¸°ì¤€)
+    char BookAuthor[BOOK_AUTHOR]; // ì§€ì€ì´
+    char publisher[BOOK_PUBLISHER]; // ì¶œíŒì‚¬
+    int BookRent; // ëŒ€ì—¬ ê°€ëŠ¥ ì—¬ë¶€ (1: ê°€ëŠ¥, 0: ëŒ€ì—¬ ì¤‘)
+    int BookNum; // ì±… ê³ ìœ ë²ˆí˜¸
+    struct Book* left; // ì™¼ìª½ ìì‹
+    struct Book* right; // ì˜¤ë¥¸ìª½ ìì‹
 } Book;

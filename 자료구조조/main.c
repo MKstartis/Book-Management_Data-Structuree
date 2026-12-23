@@ -1,251 +1,549 @@
-#include <stdio.h>
-#include <windows.h>
-#include <string.h>
+ï»¿#include <stdio.h>
 #include <stdlib.h>
-#include "±¸Á¶Ã¼.h"
-#define BOOK_NAME 50
-#define BOOK_AUTHOR 50
-#define BOOK_PUBLISHER 50
+#include <string.h>
+#include <limits.h>
+#include "êµ¬ì¡°ì²´.h"
 
-int count = 1; //ÀüÃ¼ Á¶È¸¿¡¼­ Ã¥ÀÇ ¹øÈ£¸¦ ³ªÅ¸³»±â À§ÇÑ º¯¼ö
-void deleteBook(Book* root, Book* b) {
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
+int count = 0; // ì „ì²´ ì¡°íšŒì—ì„œ ì±…ì˜ ë²ˆí˜¸ë¥¼ ë‚˜íƒ€ë‚´ê¸° ìœ„í•œ ë³€ìˆ˜
+
+/* ---------- ì…ë ¥ ë„ìš°ë¯¸ ---------- */
+
+/* í•œ ì¤„ì„ ì½ì–´ bufì— ë„£ê³  ëì˜ \n, \rì„ ëº€ë‹¤. ì…ë ¥ì´ ëë‚˜ë©´ 0ì„ ë°˜í™˜ */
+static int readLine(char* buf, size_t size) {
+    size_t len;
+    int c;
+
+    if (size == 0) return 0;
+    if (fgets(buf, (int)size, stdin) == NULL) {
+        buf[0] = '\0';
+        return 0;
+    }
+    len = strlen(buf);
+    if (len > 0 && buf[len - 1] == '\n') {
+        buf[len - 1] = '\0';
+    }
+    else if (len == size - 1) {
+        /* í•œ ì¤„ì´ ë²„í¼ë³´ë‹¤ ê¸¸ë©´ ë‚¨ì€ ë¶€ë¶„ì€ ë²„ë¦°ë‹¤ */
+        while ((c = getchar()) != '\n' && c != EOF) { }
+    }
+    len = strlen(buf);
+    if (len > 0 && buf[len - 1] == '\r') buf[len - 1] = '\0';
+    return 1;
 }
 
-Book* addBook(char* _BookName, Book* root) {
+/* ì•ë’¤ ê³µë°± ì œê±° */
+static void trimSpace(char* s) {
+    size_t len = strlen(s);
+    size_t start = 0;
 
-	Book* b = NULL;
-	int isCheck;
+    while (s[start] == ' ' || s[start] == '\t') start++;
+    if (start > 0) memmove(s, s + start, len - start + 1);
+    len = strlen(s);
+    while (len > 0 && (s[len - 1] == ' ' || s[len - 1] == '\t')) {
+        s[--len] = '\0';
+    }
+}
 
-	if (root == NULL) {
-		Book* b = (Book*)malloc(sizeof(Book));
-		b->left = NULL;
-		b->right = NULL;
+/* ì •ìˆ˜ í•œ ì¤„ ì…ë ¥. ì„±ê³µí•˜ë©´ 1, ì•„ë‹ˆë©´ 0 (ì…ë ¥ì´ ëë‚¬ëŠ”ì§€ëŠ” feofë¡œ í™•ì¸) */
+static int readInt(int* out) {
+    char buf[64];
+    char* end;
+    long v;
 
-		strcpy_s(b->BookName, BOOK_NAME, _BookName);
-		printf("ÁöÀºÀÌ : \n");
-		gets(b->BookAuthor);
-		rewind(stdin);
-		printf("ÃâÆÇ»ç : \n");
-		gets(b->publisher);
-		rewind(stdin);
-		printf("Ã¥ °íÀ¯¹øÈ£ : \n");
-		scanf_s("%d", &b->BookNum);
-		b->BookRent = 1;//»õ·Î ¸¸µç Ã¥Àº ´ë¿© °¡´ÉÀ¸·Î °íÁ¤
-		return b;
-	}
-	else {
-		isCheck = strcmp(_BookName, root->BookName);
-		if (isCheck < 0) root->left = addBook(_BookName, root->left);
-		else if (isCheck > 0) root->right = addBook(_BookName, root->right);
-		else { printf("°°Àº Ã¥ÀÌ ÀÖ½À´Ï´Ù.\n"); }
-		return root;
-	}
+    if (!readLine(buf, sizeof buf)) return 0;
+    trimSpace(buf);
+    if (buf[0] == '\0') return 0;
+    v = strtol(buf, &end, 10);
+    if (end == buf) return 0;
+    while (*end == ' ' || *end == '\t') end++;
+    if (*end != '\0') return 0;
+    if (v < INT_MIN || v > INT_MAX) return 0;
+    *out = (int)v;
+    return 1;
+}
+
+/* ì•ˆë‚´ ë¬¸êµ¬ë¥¼ ì¶œë ¥í•˜ê³  ë¹ˆ ê°’ì´ ì•„ë‹Œ í•œ ì¤„ì„ ë°›ëŠ”ë‹¤. ì…ë ¥ì´ ëë‚˜ë©´ 0 ë°˜í™˜ */
+static int askLine(const char* prompt, char* out, size_t size) {
+    char line[256];
+
+    for (;;) {
+        printf("%s : \n", prompt);
+        if (!readLine(line, sizeof line)) return 0;
+        trimSpace(line);
+        if (line[0] == '\0') {
+            printf("ë¹ˆ ê°’ì€ ì…ë ¥í•  ìˆ˜ ì—†ìŠµë‹ˆë‹¤.\n");
+            continue;
+        }
+        snprintf(out, size, "%s", line);
+        return 1;
+    }
+}
+
+/* y/n ì§ˆë¬¸. yë©´ 1, nì´ë©´ 0, ê·¸ ë°–ì˜ ì…ë ¥ì´ë©´ -1 */
+static int askYesNo(const char* message) {
+    char line[32];
+
+    printf("%s (y/n)\n", message);
+    if (!readLine(line, sizeof line)) return 0;
+    trimSpace(line);
+    if (line[0] == 'y' || line[0] == 'Y') return 1;
+    if (line[0] == 'n' || line[0] == 'N') return 0;
+    return -1;
+}
+
+/* Windowsì—ì„œë§Œ í™”ë©´ì„ ì§€ìš°ê³  ì¼ì‹œì •ì§€í•œë‹¤. ë‹¤ë¥¸ í™˜ê²½ì—ì„œëŠ” ê·¸ëƒ¥ ë„˜ì–´ê°„ë‹¤ */
+static void clearScreen(void) {
+#ifdef _WIN32
+    system("cls");
+#endif
+}
+
+static void pauseScreen(void) {
+#ifdef _WIN32
+    system("pause");
+#endif
+}
+
+/* ---------- íŠ¸ë¦¬ ---------- */
+
+static Book* newBook(const char* name, const char* author, const char* publisher, int num, int rent) {
+    Book* b = (Book*)malloc(sizeof(Book));
+    if (b == NULL) return NULL;
+
+    snprintf(b->BookName, BOOK_NAME, "%s", name);
+    snprintf(b->BookAuthor, BOOK_AUTHOR, "%s", author);
+    snprintf(b->publisher, BOOK_PUBLISHER, "%s", publisher);
+    b->BookRent = rent;
+    b->BookNum = num;
+    b->left = NULL;
+    b->right = NULL;
+    return b;
+}
+
+static Book* insertNode(Book* root, Book* node) {
+    int cmp;
+
+    if (root == NULL) return node;
+    cmp = strcmp(node->BookName, root->BookName);
+    if (cmp < 0) root->left = insertNode(root->left, node);
+    else if (cmp > 0) root->right = insertNode(root->right, node);
+    else {
+        printf("ê°™ì€ ì±…ì´ ìˆìŠµë‹ˆë‹¤.\n");
+        free(node);
+    }
+    return root;
+}
+
+Book* findByTitle(Book* root, const char* title) {
+    int cmp;
+
+    while (root != NULL) {
+        cmp = strcmp(title, root->BookName);
+        if (cmp < 0) root = root->left;
+        else if (cmp > 0) root = root->right;
+        else return root;
+    }
+    return NULL;
+}
+
+static Book* findByAuthor(Book* root, const char* author) {
+    Book* hit;
+
+    if (root == NULL) return NULL;
+    if (strcmp(author, root->BookAuthor) == 0) return root;
+    hit = findByAuthor(root->left, author);
+    if (hit != NULL) return hit;
+    return findByAuthor(root->right, author);
+}
+
+static Book* findByPublisher(Book* root, const char* publisher) {
+    Book* hit;
+
+    if (root == NULL) return NULL;
+    if (strcmp(publisher, root->publisher) == 0) return root;
+    hit = findByPublisher(root->left, publisher);
+    if (hit != NULL) return hit;
+    return findByPublisher(root->right, publisher);
+}
+
+static Book* findByNum(Book* root, int num) {
+    Book* hit;
+
+    if (root == NULL) return NULL;
+    if (root->BookNum == num) return root;
+    hit = findByNum(root->left, num);
+    if (hit != NULL) return hit;
+    return findByNum(root->right, num);
+}
+
+Book* addBook(const char* _BookName, Book* root) {
+    char author[BOOK_AUTHOR];
+    char publisher[BOOK_PUBLISHER];
+    int num = 0;
+    Book* node;
+
+    if (findByTitle(root, _BookName) != NULL) {
+        printf("ê°™ì€ ì±…ì´ ìˆìŠµë‹ˆë‹¤.\n");
+        return root;
+    }
+    if (!askLine("ì§€ì€ì´", author, sizeof author)) return root;
+    if (!askLine("ì¶œíŒì‚¬", publisher, sizeof publisher)) return root;
+    for (;;) {
+        printf("ì±… ê³ ìœ ë²ˆí˜¸ : \n");
+        if (!readInt(&num)) {
+            if (feof(stdin)) return root;
+            printf("ìˆ«ìë¥¼ ì…ë ¥í•´ì£¼ì„¸ìš”.\n");
+            continue;
+        }
+        if (num <= 0) {
+            printf("1 ì´ìƒì˜ ìˆ«ìë¥¼ ì…ë ¥í•´ì£¼ì„¸ìš”.\n");
+            continue;
+        }
+        if (findByNum(root, num) != NULL) {
+            printf("ê°™ì€ ê³ ìœ ë²ˆí˜¸ê°€ ìˆìŠµë‹ˆë‹¤.\n");
+            continue;
+        }
+        break;
+    }
+
+    node = newBook(_BookName, author, publisher, num, 1); // ìƒˆë¡œ ë“±ë¡í•œ ì±…ì€ ëŒ€ì—¬ ê°€ëŠ¥
+    if (node == NULL) {
+        printf("ë©”ëª¨ë¦¬ í• ë‹¹ì— ì‹¤íŒ¨í–ˆìŠµë‹ˆë‹¤.\n");
+        return root;
+    }
+    return insertNode(root, node);
+}
+
+static void printInOrder(Book* root) {
+    if (root == NULL) return;
+    printInOrder(root->left);
+    printf("[%d] ì±… ë²ˆí˜¸ : %d / ì±… ì´ë¦„ : %s / ì§€ì€ì´ : %s / ì¶œíŒì‚¬ : %s\n",
+        ++count, root->BookNum, root->BookName, root->BookAuthor, root->publisher);
+    printInOrder(root->right);
 }
 
 void searchAll(Book* root) {
-
-	if (root) {// Ã¥ Ã¹ ±ÛÀÚ ÀÚÀ½À¸·Î Á¤·ÄÇØ¼­ ÁßÀ§·Î ÇØ¾ß °°Àº ±ÛÀÚ³¢¸® Ãâ·ÂÀÌ µÊ
-		searchAll(root->left);
-		printf("[%d] Ã¥ ¹øÈ£ : %d / Ã¥ ÀÌ¸§ : %s / ÁöÀºÀÌ : %s / ÃâÆÇ»ç : %s\n", ++count, root->BookNum, root->BookName, root->BookAuthor, root->publisher);
-		searchAll(root->right);
-	}
+    if (root == NULL) {
+        printf("ë“±ë¡ëœ ì±…ì´ ì—†ìŠµë‹ˆë‹¤.\n");
+        return;
+    }
+    count = 0; // ì¡°íšŒí•  ë•Œë§ˆë‹¤ 1ë²ˆë¶€í„° ë‹¤ì‹œ ì„¼ë‹¤
+    printInOrder(root);
 }
 
 Book* searchBook(Book* root) {
+    int num = 0;
+    char keyword[256];
 
-	Book* find = root;
-	int num = 0;
-	int isCheck;
+    if (root == NULL) return NULL;
 
-	while (1) {
-		printf("°Ë»ö ¹æ¹ı\n");
-		printf("1. Á¦¸ñ 2. ÁöÀºÀÌ 3. ÃâÆÇ»ç\n");
-		scanf_s("%d", &num);
-		rewind(stdin);
-		switch (num) {
-		case 1: {
-			char* name = (char*)malloc(BOOK_NAME * sizeof(char));
-			printf("Á¦¸ñ ÀÔ·Â: \n");
-			gets(name);
-			rewind(stdin);
-			while (find != NULL) {
-				isCheck = strcmp(name, find->BookName);
-				if (isCheck < 0)find = find->left;
-				else if (isCheck > 0)find = find->right;
-				else { free(name); return find; }
-			}
-			return find;
-		}
-		case 2: {
-			char* author = (char*)malloc(BOOK_AUTHOR * sizeof(char));
-			printf("ÁöÀºÀÌ ÀÔ·Â: \n");
-			gets(author);
-			rewind(stdin);
-			while (find != NULL) {
-				isCheck = strcmp(author, find->BookAuthor);
-				if (isCheck < 0)find = find->left;
-				else if (isCheck > 0)find = find->right;
-				else { free(author); return find; }
-			}
-			return find;
-		}
-		case 3: {
-			char* publisher = (char*)malloc(BOOK_PUBLISHER * sizeof(char));
-			printf("ÃâÆÇ»ç ÀÔ·Â: \n");
-			gets(publisher);
-			rewind(stdin);
-			while (find != NULL) {
-				isCheck = strcmp(publisher, find->publisher);
-				if (isCheck < 0)find = find->left;
-				else if (isCheck > 0)find = find->right;
-				else { free(publisher); return find; }
-			}
-			return find;
-		}
-		default: {printf("´Ù½Ã ÀÔ·ÂÇØÁÖ¼¼¿ä.\n"); continue; }
-		}
-	}
+    for (;;) {
+        printf("ê²€ìƒ‰ ë°©ë²•\n");
+        printf("1. ì œëª© 2. ì§€ì€ì´ 3. ì¶œíŒì‚¬\n");
+        if (!readInt(&num)) {
+            if (feof(stdin)) return NULL;
+            printf("ë‹¤ì‹œ ì…ë ¥í•´ì£¼ì„¸ìš”.\n");
+            continue;
+        }
+        switch (num) {
+        case 1:
+            if (!askLine("ì œëª© ì…ë ¥", keyword, sizeof keyword)) return NULL;
+            return findByTitle(root, keyword);
+        case 2:
+            if (!askLine("ì§€ì€ì´ ì…ë ¥", keyword, sizeof keyword)) return NULL;
+            return findByAuthor(root, keyword);
+        case 3:
+            if (!askLine("ì¶œíŒì‚¬ ì…ë ¥", keyword, sizeof keyword)) return NULL;
+            return findByPublisher(root, keyword);
+        default:
+            printf("ë‹¤ì‹œ ì…ë ¥í•´ì£¼ì„¸ìš”.\n");
+            continue;
+        }
+    }
 }
+
+static Book* findMin(Book* root) {
+    while (root->left != NULL) root = root->left;
+    return root;
+}
+
+/* ì œëª©ì´ titleì¸ ë…¸ë“œë¥¼ ì§€ìš°ê³  ìƒˆ ë£¨íŠ¸ë¥¼ ë°˜í™˜ */
+Book* deleteBook(Book* root, const char* title) {
+    int cmp;
+
+    if (root == NULL) return NULL;
+    cmp = strcmp(title, root->BookName);
+    if (cmp < 0) {
+        root->left = deleteBook(root->left, title);
+    }
+    else if (cmp > 0) {
+        root->right = deleteBook(root->right, title);
+    }
+    else {
+        if (root->left != NULL && root->right != NULL) {
+            /* ìì‹ì´ ë‘˜ì´ë©´ ì˜¤ë¥¸ìª½ ì„œë¸ŒíŠ¸ë¦¬ì˜ ê°€ì¥ ì‘ì€ ë…¸ë“œë¥¼ ëŒì–´ì˜¬ë¦°ë‹¤ */
+            Book* succ = findMin(root->right);
+            char succName[BOOK_NAME];
+            snprintf(succName, sizeof succName, "%s", succ->BookName);
+            snprintf(root->BookName, BOOK_NAME, "%s", succ->BookName);
+            snprintf(root->BookAuthor, BOOK_AUTHOR, "%s", succ->BookAuthor);
+            snprintf(root->publisher, BOOK_PUBLISHER, "%s", succ->publisher);
+            root->BookNum = succ->BookNum;
+            root->BookRent = succ->BookRent;
+            root->right = deleteBook(root->right, succName);
+        }
+        else {
+            Book* child = (root->left != NULL) ? root->left : root->right;
+            free(root);
+            return child;
+        }
+    }
+    return root;
+}
+
+void freeTree(Book* root) {
+    if (root == NULL) return;
+    freeTree(root->left);
+    freeTree(root->right);
+    free(root);
+}
+
+/* ---------- ë©”ë‰´ ê¸°ëŠ¥ ---------- */
+
+Book* modifyBook(Book* root) {
+    int num = 0;
+    char buf[256];
+    Book* find;
+
+    if (root == NULL) {
+        printf("ë“±ë¡ëœ ì±…ì´ ì—†ìŠµë‹ˆë‹¤.\n");
+        return root;
+    }
+    find = searchBook(root);
+    if (find == NULL) {
+        printf("í•´ë‹¹ ë„ì„œê°€ ì—†ìŠµë‹ˆë‹¤.\n");
+        return root;
+    }
+
+    printf("ìˆ˜ì •í•  ì±…: %s / ì§€ì€ì´: %s / ì¶œíŒì‚¬: %s\n", find->BookName, find->BookAuthor, find->publisher);
+    printf("ìˆ˜ì •í•  ë¶€ë¶„ ì„ íƒ\n");
+    printf("1. ì œëª© 2. ì§€ì€ì´ 3. ì¶œíŒì‚¬ 0. ì·¨ì†Œ\n");
+    if (!readInt(&num)) {
+        if (!feof(stdin)) printf("ìˆ«ìë¥¼ ì…ë ¥í•´ì£¼ì„¸ìš”.\n");
+        return root;
+    }
+    switch (num) {
+    case 0:
+        printf("ìˆ˜ì •ì„ ì·¨ì†Œí–ˆìŠµë‹ˆë‹¤.\n");
+        break;
+    case 1: {
+        /* ì œëª©ì€ íŠ¸ë¦¬ì˜ ì •ë ¬ ê¸°ì¤€ì´ë¼ ë…¸ë“œë¥¼ ë¹¼ì„œ ìƒˆ ì œëª©ìœ¼ë¡œ ë‹¤ì‹œ ë„£ì–´ì•¼ í•œë‹¤ */
+        char author[BOOK_AUTHOR];
+        char publisher[BOOK_PUBLISHER];
+        int bookNum = find->BookNum;
+        int rent = find->BookRent;
+        Book* node;
+
+        if (!askLine("ìˆ˜ì •í•  ì œëª©", buf, BOOK_NAME)) return root;
+        if (strcmp(buf, find->BookName) == 0) {
+            printf("ê°™ì€ ì œëª©ì…ë‹ˆë‹¤.\n");
+            break;
+        }
+        if (findByTitle(root, buf) != NULL) {
+            printf("ê°™ì€ ì œëª©ì´ ìˆìŠµë‹ˆë‹¤.\n");
+            break;
+        }
+        snprintf(author, sizeof author, "%s", find->BookAuthor);
+        snprintf(publisher, sizeof publisher, "%s", find->publisher);
+        root = deleteBook(root, find->BookName);
+        node = newBook(buf, author, publisher, bookNum, rent);
+        if (node == NULL) {
+            printf("ë©”ëª¨ë¦¬ í• ë‹¹ì— ì‹¤íŒ¨í–ˆìŠµë‹ˆë‹¤.\n");
+            break;
+        }
+        root = insertNode(root, node);
+        printf("ìˆ˜ì • ì™„ë£Œ\n");
+        break;
+    }
+    case 2:
+        if (!askLine("ìˆ˜ì •í•  ì§€ì€ì´", buf, sizeof buf)) return root;
+        snprintf(find->BookAuthor, BOOK_AUTHOR, "%s", buf);
+        printf("ìˆ˜ì • ì™„ë£Œ\n");
+        break;
+    case 3:
+        if (!askLine("ìˆ˜ì •í•  ì¶œíŒì‚¬", buf, sizeof buf)) return root;
+        snprintf(find->publisher, BOOK_PUBLISHER, "%s", buf);
+        printf("ìˆ˜ì • ì™„ë£Œ\n");
+        break;
+    default:
+        printf("ì—†ëŠ” ë©”ë‰´\n");
+        break;
+    }
+    return root;
+}
+
 void rent_returnBook(Book* root) {
+    Book* find;
 
-	char chose = '\0';
-	int num = 0;
-	char check = '\0';
+    if (root == NULL) {
+        printf("ëŒ€ì—¬í•  ì±…ì´ ì—†ìŠµë‹ˆë‹¤.\n");
+        pauseScreen();
+        return;
+    }
+    for (;;) {
+        int num = 0;
+        int answer;
 
-	Book* find = NULL;
-	if (root) {
-		while (1) {
-			find = searchBook(root);
-			if (find == NULL) { printf("\n¾ø°Å³ª Àß¸ø ÀÔ·ÂÇÏ¼Ì½À´Ï´Ù.\n");  system("pause"); return root; }//¿¹¿ÜÃ³¸®
-			printf("\n\t===Ã¥ Á¤º¸===\n");
-			printf("Ã¥ Á¦¸ñ: %s\t/", find->BookName);
-			printf("ÁöÀºÀÌ: %s\t/", find->BookAuthor);
-			printf("ÃâÆÇ»ç: %s/\t", find->publisher);
-			if (find->BookRent == 1)printf("´ë¿© °¡´É Ã¥\n");
-			else if (find->BookRent == 0)printf("´ë¿© ºÒ°¡´É Ã¥\n");
-			printf("1. ´ë¿© 2. ¹İ³³\n");
-			scanf_s("%d", &num);
-			getchar();
-			switch (num) {
-			case 1: {
-				if (find->BookRent == 1) {
-					printf("´ë¿© °¡´ÉÇÑ Ã¥\n");
-					printf("´ë¿© ÇÏ½Ã°Ú½À´Ï±î? (y/n)\n");
-					scanf_s("%c", &chose, 1);
-					getchar();
-					if (chose == 'y') {
-						find->BookRent = 0; //´ë¿© ºÒ°¡·Î º¯È¯
-						printf("´ë¿© ÇÏ¼Ì½À´Ï´Ù.\n");
-						break;
-					}
-					else if (chose == 'n') { printf("´ë¿©¸¦ Ãë¼ÒÇÏ¼Ì½À´Ï´Ù.\n"); break; }
-					else { printf("Á¦´ë·ÎµÈ Å°¸¦ ÀÔ·ÂÇØÁÖ¼¼¿ä"); continue; }
-				}
-				else if (find->BookRent == 0) { printf("´ë¿© ÁßÀÎ Ã¥ÀÔ´Ï´Ù.\n"); break; }
-			}
-			case 2: {
-				if (find->BookRent == 0) {
-					printf("¹İ³³ ÇÏ½Ã°Ú½À´Ï±î? (y/n)\n");
-					scanf_s("%c", &chose, 1);
-					getchar();
-					if (chose == 'y') {
-						find->BookRent = 1;// ´ë¿© °¡´ÉÀ¸·Î º¯È¯
-						printf("¹İ³³ ¿Ï·áµÇ¾ú½À´Ï´Ù.\n");
-						break;
-					}
-					else if (chose == 'n') { printf("Ãë¼Ò ÇÏ¼Ì½À´Ï´Ù.\n"); break; }
-					else { printf("Á¦´ë·ÎµÈ Å°¸¦ ÀÔ·ÂÇØÁÖ¼¼¿ä"); continue; }
-				}
-				else if (find->BookRent == 1) { printf("´ë¿©µÇÁö ¾ÊÀº Ã¥ÀÔ´Ï´Ù.\n"); break; }
-			}
-			default: {printf("´Ù½Ã ÀÔ·ÂÇÏ¼¼¿ä\n"); continue; }
-			}
-			printf("´ë¿©¸¦ ´õ ÇÏ½Ã°Ú½À´Ï±î? (y/n)\n");
-			scanf_s("%c", &check, 1);
-			getchar();
-			if (check == 'y') { continue; }
-			else if (check == 'n') { return; }
-			else { printf("Àß¸ø ÀÔ·Â ÇÏ¼Ì½À´Ï´Ù.\n"); system("pause"); return; }
-		}
-	}
-	else {
-		printf("´ë¿©ÇÒ Ã¥ÀÌ ¾ø½À´Ï´Ù.\n"); system("pause");
-	}
-}
-void modifyBook(Book* root) {
+        find = searchBook(root);
+        if (find == NULL) {
+            printf("\nì—†ê±°ë‚˜ ì˜ëª» ì…ë ¥í•˜ì…¨ìŠµë‹ˆë‹¤.\n");
+            pauseScreen();
+            return;
+        }
+        printf("\n\t===ì±… ì •ë³´===\n");
+        printf("ì±… ì œëª©: %s\t/", find->BookName);
+        printf("ì§€ì€ì´: %s\t/", find->BookAuthor);
+        printf("ì¶œíŒì‚¬: %s/\t", find->publisher);
+        if (find->BookRent == 1) printf("ëŒ€ì—¬ ê°€ëŠ¥ ì±…\n");
+        else printf("ëŒ€ì—¬ ë¶ˆê°€ëŠ¥ ì±…\n");
+        printf("1. ëŒ€ì—¬ 2. ë°˜ë‚© 0. ì·¨ì†Œ\n");
 
-	int num = 0;
+        if (!readInt(&num)) {
+            if (feof(stdin)) return;
+            printf("ë‹¤ì‹œ ì…ë ¥í•˜ì„¸ìš”.\n");
+            continue;
+        }
+        if (num == 0) return;
 
-	Book* find = root;
+        if (num == 1) {
+            if (find->BookRent != 1) {
+                printf("ëŒ€ì—¬ ì¤‘ì¸ ì±…ì…ë‹ˆë‹¤.\n");
+            }
+            else {
+                printf("ëŒ€ì—¬ ê°€ëŠ¥í•œ ì±…\n");
+                answer = askYesNo("ëŒ€ì—¬ í•˜ì‹œê² ìŠµë‹ˆê¹Œ?");
+                if (answer == 1) {
+                    find->BookRent = 0; // ëŒ€ì—¬ ë¶ˆê°€ë¡œ ë³€í™˜
+                    printf("ëŒ€ì—¬ í•˜ì…¨ìŠµë‹ˆë‹¤.\n");
+                }
+                else if (answer == 0) {
+                    printf("ëŒ€ì—¬ë¥¼ ì·¨ì†Œí•˜ì…¨ìŠµë‹ˆë‹¤.\n");
+                }
+                else {
+                    printf("ì œëŒ€ë¡œ ëœ í‚¤ë¥¼ ì…ë ¥í•´ì£¼ì„¸ìš”.\n");
+                    continue;
+                }
+            }
+        }
+        else if (num == 2) {
+            if (find->BookRent != 0) {
+                printf("ëŒ€ì—¬ë˜ì§€ ì•Šì€ ì±…ì…ë‹ˆë‹¤.\n");
+            }
+            else {
+                answer = askYesNo("ë°˜ë‚© í•˜ì‹œê² ìŠµë‹ˆê¹Œ?");
+                if (answer == 1) {
+                    find->BookRent = 1; // ëŒ€ì—¬ ê°€ëŠ¥ìœ¼ë¡œ ë³€í™˜
+                    printf("ë°˜ë‚© ì™„ë£Œë˜ì—ˆìŠµë‹ˆë‹¤.\n");
+                }
+                else if (answer == 0) {
+                    printf("ì·¨ì†Œ í•˜ì…¨ìŠµë‹ˆë‹¤.\n");
+                }
+                else {
+                    printf("ì œëŒ€ë¡œ ëœ í‚¤ë¥¼ ì…ë ¥í•´ì£¼ì„¸ìš”.\n");
+                    continue;
+                }
+            }
+        }
+        else {
+            printf("ë‹¤ì‹œ ì…ë ¥í•˜ì„¸ìš”.\n");
+            continue;
+        }
 
-	while (1) {
-		printf("¼öÁ¤ÇÒ ºÎºĞ ¼±ÅÃ\n");
-		printf("1. Á¦¸ñ 2. ÁöÀºÀÌ 3. ÃâÆÇ»ç \n");
-		scanf_s("%d", &num);
-		switch (num) {
-		case 1: {
-			char* _bookname = (char*)malloc(BOOK_NAME * sizeof(char));
-			printf("¼öÁ¤ÇÒ Á¦¸ñ : \n");
-			gets(_bookname);
-			addBook(_bookname, root);
-			strcpy_s(find->BookName, BOOK_NAME, _bookname);
-			printf("¼öÁ¤ ¿Ï·á\n");
-			free(_bookname); break; }
-		case 2: {
-			char* _bookauthor = (char*)malloc(BOOK_AUTHOR * sizeof(char));
-			printf("¼öÁ¤ÇÒ ÁöÀºÀÌ : \n");
-			gets(_bookauthor);
-			addBook(_bookauthor, root);
-			strcpy_s(find->BookAuthor, BOOK_AUTHOR, _bookauthor);
-			printf("¼öÁ¤ ¿Ï·á\n");
-			free(_bookauthor); break; }
-		case 3: {
-			char* _publisher = (char*)malloc(BOOK_PUBLISHER * sizeof(char));
-			printf("¼öÁ¤ÇÒ ÃâÆÇ»ç : \n");
-			gets(_publisher);
-			addBook(_publisher, root);
-			strcpy_s(find->BookAuthor, BOOK_PUBLISHER, _publisher);
-			printf("¼öÁ¤ ¿Ï·á\n");
-			free(_publisher); break; }
-		default: {printf("¾ø´Â ¸Ş´º\n"); break; }
-		}
-	}
+        answer = askYesNo("ëŒ€ì—¬ë¥¼ ë” í•˜ì‹œê² ìŠµë‹ˆê¹Œ?");
+        if (answer == 1) continue;
+        if (answer == 0) return;
+        printf("ì˜ëª» ì…ë ¥ í•˜ì…¨ìŠµë‹ˆë‹¤.\n");
+        pauseScreen();
+        return;
+    }
 }
 
 int main(void) {
-	// »ç¿ëÀÚ°¡ Á¾·áÇÒ ¶§ ±îÁö ÀÎÅÍÆäÀÌ½º À¯Áö
-	int num; // »ç¿ëÀÚ°¡ ¸Ş´º¸¦ »ç¿ëÇÒ ¹øÈ£
-	Book* root = NULL;
-	char* _BookName = NULL;
+    int num = 0; // ì‚¬ìš©ìê°€ ë©”ë‰´ì—ì„œ ê³ ë¥¸ ë²ˆí˜¸
+    Book* root = NULL;
+    char title[BOOK_NAME];
 
-	while (1) {
-		system("cls");
-		printf("===¸Ş´º¼±ÅÃ===\n");
-		printf("[1] Ã¥ µî·Ï [2] ÀüÃ¼ Á¶È¸ [3] Ã¥ °Ë»ö [4] Ã¥ Á¤º¸ ¼öÁ¤ [5] Ã¥ »èÁ¦ [6] µµ¼­ ¹İ³³ ¹× ´ë¿© [0] Á¾·á\n");
-		scanf_s("%d", &num);
-		rewind(stdin);
-		switch (num) {
-		case 0: return 0;
-		case 1: { _BookName = (char*)malloc(BOOK_NAME * sizeof(char)); printf("Á¦¸ñ : \n");
-			gets(_BookName); root = addBook(_BookName, root); if (root == NULL) { printf("¸®½ºÆ® Ãß°¡ ¾ÈµÊ\n"); }
-			system("pause"); break; }
-		case 2: {searchAll(root); system("pause"); break; }
-		case 3: {Book* book = searchBook(root);
-			if (book != NULL) {
-				printf("Ã¥ ÀÌ¸§ : %s\n", book->BookName);
-				printf("ÁöÀºÀÌ : %s\n", book->BookAuthor);
-				printf("Ã¥ °íÀ¯¹øÈ£ : %d\n", book->BookNum);
-				if (book->BookRent == 1)printf("Ã¥ ´ë¿© °¡´É\n");
-				else if (book->BookRent == 0)printf("Ã¥ ´ë¿© ºÒ°¡\n");
-			}
-			else { printf("ÇØ´ç µµ¼­°¡ ¾ø½À´Ï´Ù.\n"); }
-			system("pause"); break; }
-		case 4: {modifyBook(root); break; }
-			  //case 5: {deleteBook(root, root->key); break; }
-		case 6: {rent_returnBook(root); break; }
-		default: {printf("====¾ø´Â ¸Ş´º\n====\n"); printf("´Ù½Ã ÀÔ·ÂÇØÁÖ¼¼¿ä.\n"); continue; }
-		}
-	}
-	return 0;
+    for (;;) {
+        clearScreen();
+        printf("===ë©”ë‰´ì„ íƒ===\n");
+        printf("[1] ì±… ë“±ë¡ [2] ì „ì²´ ì¡°íšŒ [3] ì±… ê²€ìƒ‰ [4] ì±… ì •ë³´ ìˆ˜ì • [5] ì±… ì‚­ì œ [6] ë„ì„œ ë°˜ë‚© ë° ëŒ€ì—¬ [0] ì¢…ë£Œ\n");
+        if (!readInt(&num)) {
+            if (feof(stdin)) break;
+            printf("ìˆ«ìë¥¼ ì…ë ¥í•´ì£¼ì„¸ìš”.\n");
+            continue;
+        }
+        switch (num) {
+        case 0:
+            freeTree(root);
+            return 0;
+        case 1:
+            if (!askLine("ì œëª©", title, sizeof title)) { freeTree(root); return 0; }
+            root = addBook(title, root);
+            pauseScreen();
+            break;
+        case 2:
+            searchAll(root);
+            pauseScreen();
+            break;
+        case 3: {
+            Book* book = searchBook(root);
+            if (book != NULL) {
+                printf("ì±… ì´ë¦„ : %s\n", book->BookName);
+                printf("ì§€ì€ì´ : %s\n", book->BookAuthor);
+                printf("ì¶œíŒì‚¬ : %s\n", book->publisher);
+                printf("ì±… ê³ ìœ ë²ˆí˜¸ : %d\n", book->BookNum);
+                if (book->BookRent == 1) printf("ì±… ëŒ€ì—¬ ê°€ëŠ¥\n");
+                else printf("ì±… ëŒ€ì—¬ ë¶ˆê°€\n");
+            }
+            else {
+                printf("í•´ë‹¹ ë„ì„œê°€ ì—†ìŠµë‹ˆë‹¤.\n");
+            }
+            pauseScreen();
+            break;
+        }
+        case 4:
+            root = modifyBook(root);
+            pauseScreen();
+            break;
+        case 5:
+            if (root == NULL) {
+                printf("ë“±ë¡ëœ ì±…ì´ ì—†ìŠµë‹ˆë‹¤.\n");
+                pauseScreen();
+                break;
+            }
+            if (!askLine("ì‚­ì œí•  ì±… ì œëª©", title, sizeof title)) { freeTree(root); return 0; }
+            if (findByTitle(root, title) == NULL) {
+                printf("í•´ë‹¹ ë„ì„œê°€ ì—†ìŠµë‹ˆë‹¤.\n");
+            }
+            else {
+                root = deleteBook(root, title);
+                printf("ì‚­ì œ ì™„ë£Œ\n");
+            }
+            pauseScreen();
+            break;
+        case 6:
+            rent_returnBook(root);
+            break;
+        default:
+            printf("====ì—†ëŠ” ë©”ë‰´====\n");
+            printf("ë‹¤ì‹œ ì…ë ¥í•´ì£¼ì„¸ìš”.\n");
+            continue;
+        }
+    }
+    freeTree(root);
+    return 0;
 }
