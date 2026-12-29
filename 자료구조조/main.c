@@ -78,6 +78,11 @@ static int askLine(const char* prompt, char* out, size_t size) {
             printf("빈 값은 입력할 수 없습니다.\n");
             continue;
         }
+        if (strlen(line) >= size) {
+            /* 잘라서 넣으면 한글 UTF-8 글자가 중간에서 끊기므로 다시 받는다 */
+            printf("입력이 너무 깁니다. %d바이트 이내로 입력해주세요.\n", (int)(size - 1));
+            continue;
+        }
         snprintf(out, size, "%s", line);
         return 1;
     }
@@ -370,13 +375,11 @@ Book* modifyBook(Book* root) {
         break;
     }
     case 2:
-        if (!askLine("수정할 지은이", buf, sizeof buf)) return root;
-        snprintf(find->BookAuthor, BOOK_AUTHOR, "%s", buf);
+        if (!askLine("수정할 지은이", find->BookAuthor, BOOK_AUTHOR)) return root;
         printf("수정 완료\n");
         break;
     case 3:
-        if (!askLine("수정할 출판사", buf, sizeof buf)) return root;
-        snprintf(find->publisher, BOOK_PUBLISHER, "%s", buf);
+        if (!askLine("수정할 출판사", find->publisher, BOOK_PUBLISHER)) return root;
         printf("수정 완료\n");
         break;
     default:
